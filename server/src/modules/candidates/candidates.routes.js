@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { start } from 'workflow/api';
 import { requireAuth, requireRole } from '../../shared/middleware/auth.js';
 import { recordAudit } from '../audit/audit.service.js';
@@ -8,6 +9,7 @@ import { AiJobAnalysis } from '../matches/ai-job-analysis.model.js';
 import { Match } from '../matches/match.model.js';
 import { MatchRun } from '../matches/match-run.model.js';
 import { ResumeVersion } from '../resumes/resume-version.model.js';
+import { User } from '../users/user.model.js';
 import { normalizeJob } from '../../services/jobNormalizer.js';
 import { generateTailoredResume, getAiMatchPlan, runAiCandidateMatch } from '../../services/aiWorkflow.js';
 import { candidateMatchWorkflow } from '../../../workflows/candidate-match.js';
@@ -24,11 +26,20 @@ candidatesRouter.use(requireAuth);
 
 candidatesRouter.get('/', async (req, res, next) => {
   try {
-    const { search = '', sortBy = 'createdAt', sortDir = 'desc' } = req.query;
+    const { search = '', sortBy = 'createdAt', sortDir = 'desc', ownerId = '' } = req.query;
     const allowedSorts = new Set(['createdAt', 'updatedAt', 'firstName', 'lastName', 'targetTitle', 'yearsOfExperience']);
     const selectedSort = allowedSorts.has(String(sortBy)) ? String(sortBy) : 'createdAt';
+    const query = buildCandidateSearchQuery(search, req.user);
 
-    const candidates = await Candidate.find(buildCandidateSearchQuery(search, req.user))
+    if (req.user.role === 'admin' && ownerId) {
+      if (!mongoose.isValidObjectId(ownerId)) {
+        return res.status(400).json({ message: 'Select a valid recruiter filter.' });
+      }
+
+      query.createdBy = ownerId;
+    }
+
+    const candidates = await Candidate.find(query)
       .sort({ [selectedSort]: sortDir === 'asc' ? 1 : -1 })
       .select('-masterResume.text')
       .populate('createdBy', 'name email role')
@@ -131,6 +142,58 @@ candidatesRouter.put('/:id', async (req, res, next) => {
     res.json({ candidate: existing });
   } catch (error) {
     next(error);
+  }
+});
+
+candidatesRouter.patch('/:id/owner', requireRole('admin'), async (req, res, next) => {
+  try {
+    const candidate = await findAccessibleCandidate(req.params.id, req.user);
+    const ownerId = req.body.recruiterId || req.body.ownerId || req.body.userId;
+
+    if (!ownerId) {
+      return res.status(400).json({ message: 'Select a recruiter to assign this candidate.' });
+    }
+
+    if (!mongoose.isValidObjectId(ownerId)) {
+      return res.status(400).json({ message: 'Select a valid recruiter to assign this candidate.' });
+    }
+
+    const owner = await User.findOne({
+      _id: ownerId,
+      role: { $in: ['admin', 'recruiter'] },
+      status: 'active'
+    });
+
+    if (!owner) {
+      return res.status(400).json({ message: 'Candidate owner must be an active recruiter or admin.' });
+    }
+
+    candidate.createdBy = owner._id;
+    candidate.createdByRole = owner.role;
+    await candidate.save();
+
+    await Application.updateMany({ candidateId: candidate._id }, { recruiterId: owner._id });
+
+    await recordAudit({
+      actor: req.user,
+      action: 'candidate.assign_owner',
+      entityType: 'candidate',
+      entityId: candidate._id,
+      metadata: {
+        ownerId: owner._id,
+        ownerRole: owner.role,
+        ownerEmail: owner.email
+      }
+    });
+
+    const updated = await Candidate.findById(candidate._id)
+      .select('-masterResume.text')
+      .populate('createdBy', 'name email role')
+      .lean({ virtuals: true });
+
+    return res.json({ candidate: updated });
+  } catch (error) {
+    return next(error);
   }
 });
 

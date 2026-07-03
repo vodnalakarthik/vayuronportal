@@ -1122,9 +1122,16 @@ nav {
 }
 
 .candidate-row-with-action {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(260px, 1fr) auto;
   align-items: start;
   gap: 8px;
+}
+
+.candidate-row-content {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  overflow: visible;
 }
 
 .candidate-row-main {
@@ -1241,6 +1248,97 @@ nav {
   gap: 7px;
 }
 
+.candidate-admin-filters {
+  margin-bottom: 10px;
+}
+
+.candidate-admin-filters label {
+  display: grid;
+  gap: 5px;
+}
+
+.candidate-admin-filters span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.candidate-admin-filters select {
+  min-height: 38px;
+  border-radius: 8px;
+}
+
+.candidate-transfer-panel {
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid #dfe9ef;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.candidate-owner-control {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+}
+
+.candidate-owner-control > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #42515c;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.candidate-owner-control svg {
+  color: #42515c;
+}
+
+.candidate-owner-control select {
+  width: 100%;
+  min-width: 180px;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid #e3ebf0;
+  background: #ffffff;
+  color: #172026;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  padding: 0 32px 0 10px;
+}
+
+.candidate-transfer-button {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #b7d7c4;
+  border-radius: 8px;
+  background: #f1fbf5;
+  color: #17633c;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.candidate-transfer-button:not(:disabled):hover,
+.candidate-transfer-button:not(:disabled):focus-visible {
+  border-color: #63ad7f;
+  background: #e5f7ec;
+}
+
+.candidate-transfer-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
 .candidate-row-with-action .icon-action {
   width: 36px;
   height: 36px;
@@ -1294,6 +1392,32 @@ nav {
 .detail-header p {
   margin: 5px 0 0;
   color: var(--muted);
+}
+
+.candidate-detail-transfer {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(300px, 440px) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid #dfe9ef;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.candidate-detail-transfer > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.candidate-detail-transfer strong {
+  color: #172026;
+  font-size: 14px;
+}
+
+.candidate-detail-transfer span {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .stats-row {
@@ -1991,10 +2115,98 @@ nav {
   gap: 12px;
 }
 
+.recruiter-card-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
 .recruiter-summary {
   display: grid;
   gap: 4px;
   min-width: 0;
+}
+
+.transfer-target-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.transfer-target-row span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.transfer-target-row select {
+  min-width: 0;
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.recruiter-candidates-toggle {
+  justify-self: start;
+}
+
+.recruiter-candidate-list {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #e3ebf0;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.recruiter-candidate-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #e5edf2;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.recruiter-candidate-summary {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.recruiter-candidate-summary strong,
+.recruiter-candidate-summary span,
+.recruiter-candidate-summary small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recruiter-candidate-summary strong {
+  color: #172026;
+  font-size: 13px;
+}
+
+.recruiter-candidate-summary span,
+.recruiter-candidate-summary small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.candidate-manual-transfer {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.candidate-manual-transfer select {
+  min-width: 0;
+  min-height: 36px;
+  border-radius: 8px;
 }
 
 .password-reset-row {
@@ -2087,6 +2299,14 @@ nav {
   .admin-grid {
     grid-template-columns: 1fr;
   }
+
+  .candidate-detail-transfer {
+    grid-template-columns: 1fr;
+  }
+
+  .candidate-owner-control select {
+    min-width: 0;
+  }
 }
 
 @media (max-width: 620px) {
@@ -2129,6 +2349,11 @@ nav {
   }
 
   .password-reset-row {
+    grid-template-columns: 1fr;
+  }
+
+  .candidate-row-with-action,
+  .candidate-manual-transfer {
     grid-template-columns: 1fr;
   }
 

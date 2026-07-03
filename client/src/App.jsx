@@ -1080,11 +1080,25 @@ function CandidateEditModal({ candidateId, onClose, onSaved }) {
   );
 }
 
-function CandidatesPage({ isAdmin = false }) {
+function userOptionLabel(user) {
+  if (!user) return 'Unknown user';
+  const roleLabel = user.role === 'admin' ? 'Admin' : 'Recruiter';
+  return `${user.name} (${roleLabel})`;
+}
+
+function ownerIdFor(candidate) {
+  return String(candidate?.createdBy?._id || candidate?.createdBy || '');
+}
+
+function CandidatesPage({ isAdmin = false, currentUser }) {
   const [candidates, setCandidates] = useState([]);
+  const [recruiters, setRecruiters] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [assigningId, setAssigningId] = useState(null);
+  const [pendingOwners, setPendingOwners] = useState({});
+  const [ownerFilter, setOwnerFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [populating, setPopulating] = useState(false);
@@ -1093,9 +1107,16 @@ function CandidatesPage({ isAdmin = false }) {
   async function loadCandidates() {
     setLoading(true);
     const params = new URLSearchParams({ search });
+    if (isAdmin && ownerFilter) params.set('ownerId', ownerFilter);
     const data = await api(`/candidates?${params.toString()}`);
     setCandidates(data.candidates);
     setLoading(false);
+  }
+
+  async function loadRecruiters() {
+    if (!isAdmin) return;
+    const data = await api('/users?role=recruiter');
+    setRecruiters(data.users);
   }
 
   async function populateSampleMatches() {
@@ -1160,9 +1181,51 @@ function CandidatesPage({ isAdmin = false }) {
     }
   }
 
+  async function assignCandidate(candidate, recruiterId) {
+    if (!candidate || !isAdmin || !recruiterId || assigningId) return;
+    const currentOwnerId = ownerIdFor(candidate);
+    if (String(recruiterId) === currentOwnerId) return;
+    const targetOwner = [currentUser, ...recruiters].find((user) => String(user?.id || user?._id) === String(recruiterId));
+
+    setAssigningId(candidate._id);
+    setMessage('');
+
+    try {
+      const data = await api(`/candidates/${candidate._id}/owner`, {
+        method: 'PATCH',
+        body: JSON.stringify({ recruiterId })
+      });
+
+      const assigned = data.candidate;
+      setPendingOwners((current) => {
+        const next = { ...current };
+        delete next[assigned._id];
+        return next;
+      });
+      setMessage(`${assigned.firstName || 'Candidate'} assigned to ${assigned.createdBy?.name || 'selected recruiter'}.`);
+      if (selectedId === assigned._id) {
+        setSelectedId(null);
+        setTimeout(() => setSelectedId(assigned._id), 0);
+      }
+      await Promise.all([loadCandidates(), loadRecruiters()]);
+      await showSuccess('Candidate moved', `${assigned.firstName || 'Candidate'} is now owned by ${targetOwner?.name || assigned.createdBy?.name || 'the selected recruiter'}.`);
+    } catch (error) {
+      setMessage(error.message || 'Unable to assign candidate.');
+      await showError('Assignment failed', error.message || 'Unable to assign candidate.');
+    } finally {
+      setAssigningId(null);
+    }
+  }
+
   useEffect(() => {
     loadCandidates();
-  }, [search]);
+  }, [search, ownerFilter, isAdmin]);
+
+  useEffect(() => {
+    loadRecruiters();
+  }, [isAdmin]);
+
+  const ownerFilterOptions = [currentUser, ...recruiters].filter(Boolean);
 
   return (
     <>
@@ -1176,9 +1239,26 @@ function CandidatesPage({ isAdmin = false }) {
           {populating ? 'Matching jobs' : 'Show sample matches'}
         </button>
       </header>
-      {message ? <div className={message.includes('Added') || message.includes('deleted') ? 'success' : 'error'}>{message}</div> : null}
+      {message ? (
+        <div className={message.match(/Added|deleted|assigned|moved/i) ? 'success' : 'error'}>{message}</div>
+      ) : null}
       <section className="split-view">
         <div className="candidate-list-panel">
+          {isAdmin ? (
+            <div className="candidate-admin-filters">
+              <label>
+                <span>Recruiter</span>
+                <select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}>
+                  <option value="">All candidates</option>
+                  {ownerFilterOptions.map((user) => (
+                    <option key={String(user.id || user._id)} value={String(user.id || user._id)}>
+                      {userOptionLabel(user)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ) : null}
           <div className="search-box compact">
             <Search size={18} />
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search candidates" />
@@ -1190,27 +1270,74 @@ function CandidatesPage({ isAdmin = false }) {
               const initials = `${candidate.firstName?.[0] || ''}${candidate.lastName?.[0] || ''}`.toUpperCase() || 'C';
               const targetText = (candidate.targetTitles?.length ? candidate.targetTitles.join(', ') : candidate.targetTitle) || 'Target role open';
               const locationText = (candidate.locations?.length ? candidate.locations[0] : candidate.location) || 'Location open';
+              const currentOwnerId = ownerIdFor(candidate);
+              const currentOwner = candidate.createdBy && typeof candidate.createdBy === 'object' ? candidate.createdBy : null;
+              const ownerOptions =
+                currentOwner && !recruiters.some((user) => String(user.id || user._id) === String(currentOwnerId))
+                  ? [currentOwner, ...recruiters]
+                  : recruiters;
+              const selectedOwnerId = pendingOwners[candidate._id] ?? currentOwnerId;
+              const hasPendingOwner = selectedOwnerId && selectedOwnerId !== currentOwnerId;
 
               return (
                 <div
                   key={candidate._id}
                   className={cx('candidate-row', 'candidate-row-with-action', selectedId === candidate._id && 'selected')}
                 >
-                  <button className="candidate-row-main" onClick={() => setSelectedId(candidate._id)}>
-                    <span className="candidate-avatar">{initials}</span>
-                    <span className="candidate-summary">
-                      <strong>{fullName}</strong>
-                      <span>{targetText}</span>
-                    </span>
-                    <span className="candidate-meta-row">
-                      <small>{candidate.yearsOfExperience || 0} yrs</small>
-                      {candidate.createdBy?.name ? <small>{candidate.createdBy.name}</small> : null}
-                    </span>
-                    <span className="candidate-attribute-row">
-                      <small>{locationText}</small>
-                      {candidate.workAuthorization ? <small>{candidate.workAuthorization}</small> : null}
-                    </span>
-                  </button>
+                  <div className="candidate-row-content">
+                    <button className="candidate-row-main" onClick={() => setSelectedId(candidate._id)}>
+                      <span className="candidate-avatar">{initials}</span>
+                      <span className="candidate-summary">
+                        <strong>{fullName}</strong>
+                        <span>{targetText}</span>
+                      </span>
+                      <span className="candidate-meta-row">
+                        <small>{candidate.yearsOfExperience || 0} yrs</small>
+                        {candidate.createdBy?.name ? <small>{candidate.createdBy.name}</small> : null}
+                      </span>
+                      <span className="candidate-attribute-row">
+                        <small>{locationText}</small>
+                        {candidate.workAuthorization ? <small>{candidate.workAuthorization}</small> : null}
+                      </span>
+                    </button>
+                    {isAdmin ? (
+                      <div className="candidate-transfer-panel" onClick={(event) => event.stopPropagation()}>
+                        <label className="candidate-owner-control">
+                          <span>
+                            <UserCog size={15} />
+                            Assigned recruiter
+                          </span>
+                          <select
+                            value={selectedOwnerId}
+                            onChange={(event) =>
+                              setPendingOwners((current) => ({
+                                ...current,
+                                [candidate._id]: event.target.value
+                              }))
+                            }
+                            disabled={assigningId === candidate._id || !ownerOptions.length}
+                            aria-label={`Assigned owner for ${fullName}`}
+                          >
+                            {!currentOwnerId ? <option value="">Assign recruiter</option> : null}
+                            {ownerOptions.map((user) => (
+                              <option key={String(user.id || user._id)} value={String(user.id || user._id)}>
+                                {userOptionLabel(user)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className="candidate-transfer-button"
+                          onClick={() => assignCandidate(candidate, selectedOwnerId)}
+                          disabled={!hasPendingOwner || assigningId === candidate._id}
+                        >
+                          <CheckCircle2 size={15} />
+                          {assigningId === candidate._id ? 'Transferring' : 'Transfer candidate'}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                   <div className="candidate-card-actions">
                     <IconAction label="Edit candidate" onClick={() => setEditingId(candidate._id)}>
                       <Pencil size={17} />
@@ -1232,7 +1359,16 @@ function CandidatesPage({ isAdmin = false }) {
           </div>
         </div>
         <div className="candidate-detail-panel">
-          {selectedId ? <CandidateDetail id={selectedId} onUpdated={loadCandidates} /> : <EmptyState />}
+          {selectedId ? (
+            <CandidateDetail
+              id={selectedId}
+              onUpdated={loadCandidates}
+              isAdmin={isAdmin}
+              ownerOptions={[currentUser, ...recruiters].filter(Boolean)}
+            />
+          ) : (
+            <EmptyState />
+          )}
         </div>
       </section>
       {editingId ? (
@@ -1262,7 +1398,7 @@ function EmptyState() {
   );
 }
 
-function CandidateDetail({ id, onUpdated }) {
+function CandidateDetail({ id, onUpdated, isAdmin = false, ownerOptions = [] }) {
   const [candidate, setCandidate] = useState(null);
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1281,6 +1417,8 @@ function CandidateDetail({ id, onUpdated }) {
   const [expandedCheckpoints, setExpandedCheckpoints] = useState({});
   const [resumeGenerating, setResumeGenerating] = useState(null);
   const [stoppingMatch, setStoppingMatch] = useState(false);
+  const [pendingOwnerId, setPendingOwnerId] = useState('');
+  const [transferringOwner, setTransferringOwner] = useState(false);
   const currentCandidateIdRef = useRef(id);
 
   const isRunActive = (run) => ['queued', 'running', 'cancelling'].includes(run?.status);
@@ -1427,6 +1565,7 @@ function CandidateDetail({ id, onUpdated }) {
     const candidateRun = runBelongsToCandidate(runData.run, candidateId) ? runData.run : null;
     setCandidate(data.candidate);
     setMatches(data.candidate.matchedJobs || data.candidate.matches || []);
+    setPendingOwnerId(ownerIdFor(data.candidate));
     setMatchRun(candidateRun);
     if (candidateRun?.dateScope) setMatchDateScope(candidateRun.dateScope);
     setMatching(isRunActive(candidateRun));
@@ -1456,6 +1595,8 @@ function CandidateDetail({ id, onUpdated }) {
     setExpandedCheckpoints({});
     setResumeGenerating(null);
     setStoppingMatch(false);
+    setPendingOwnerId('');
+    setTransferringOwner(false);
     setMatchDateScope('');
     setMatchKeywords([]);
     setMatchKeywordsInitialized(false);
@@ -1467,6 +1608,36 @@ function CandidateDetail({ id, onUpdated }) {
     setMatchKeywords(defaultMatchKeywords(candidate));
     setMatchKeywordsInitialized(true);
   }, [candidate, matchKeywordsInitialized]);
+
+  async function transferCandidateOwner() {
+    if (!candidate || !pendingOwnerId || transferringOwner) return;
+
+    const currentOwnerId = ownerIdFor(candidate);
+    if (pendingOwnerId === currentOwnerId) return;
+
+    setTransferringOwner(true);
+    setActionType('success');
+    setActionMessage('');
+
+    try {
+      const data = await api(`/candidates/${id}/owner`, {
+        method: 'PATCH',
+        body: JSON.stringify({ recruiterId: pendingOwnerId })
+      });
+
+      setCandidate((current) => ({ ...current, ...data.candidate }));
+      setPendingOwnerId(ownerIdFor(data.candidate));
+      setActionMessage(`Candidate transferred to ${data.candidate.createdBy?.name || 'selected recruiter'}.`);
+      await onUpdated?.();
+      await showSuccess('Candidate transferred', `${data.candidate.firstName || 'Candidate'} now belongs to ${data.candidate.createdBy?.name || 'the selected recruiter'}.`);
+    } catch (error) {
+      setActionType('error');
+      setActionMessage(error.message || 'Unable to transfer candidate.');
+      await showError('Transfer failed', error.message || 'Unable to transfer candidate.');
+    } finally {
+      setTransferringOwner(false);
+    }
+  }
 
   useEffect(() => {
     const runId = matchRun?._id || matchRun?.id;
@@ -1782,6 +1953,13 @@ function CandidateDetail({ id, onUpdated }) {
   const appliedJobs = candidate.applications || candidate.appliedJobs || [];
   const appliedPageData = paginate(appliedJobs, appliedPage, appliedJobsPerPage);
   const resumeBusy = isResumeBusy();
+  const currentOwnerId = ownerIdFor(candidate);
+  const currentOwner = candidate.createdBy && typeof candidate.createdBy === 'object' ? candidate.createdBy : null;
+  const detailOwnerOptions =
+    currentOwner && !ownerOptions.some((user) => String(user.id || user._id) === String(currentOwnerId))
+      ? [currentOwner, ...ownerOptions]
+      : ownerOptions;
+  const canTransferOwner = isAdmin && pendingOwnerId && pendingOwnerId !== currentOwnerId && !transferringOwner;
   const resumesByJobId = (candidate.resumes || []).reduce((map, version) => {
     const jobId = String(version.jobId?._id || version.jobId || '');
     if (!jobId) return map;
@@ -1832,6 +2010,36 @@ function CandidateDetail({ id, onUpdated }) {
         <StatusPill>{candidate.applications?.length || candidate.appliedJobs?.length || 0} applications</StatusPill>
       </div>
       {candidate.createdBy?.name ? <span className="muted">Owner: {candidate.createdBy.name}</span> : null}
+      {isAdmin ? (
+        <section className="candidate-detail-transfer">
+          <div>
+            <strong>Transfer candidate ownership</strong>
+            <span>Choose a recruiter, then click Transfer candidate.</span>
+          </div>
+          <label className="candidate-owner-control">
+            <span>
+              <UserCog size={15} />
+              Assigned recruiter
+            </span>
+            <select
+              value={pendingOwnerId || currentOwnerId}
+              onChange={(event) => setPendingOwnerId(event.target.value)}
+              disabled={transferringOwner || !detailOwnerOptions.length}
+            >
+              {!currentOwnerId ? <option value="">Assign recruiter</option> : null}
+              {detailOwnerOptions.map((user) => (
+                <option key={String(user.id || user._id)} value={String(user.id || user._id)}>
+                  {userOptionLabel(user)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="candidate-transfer-button" onClick={transferCandidateOwner} disabled={!canTransferOwner}>
+            <CheckCircle2 size={15} />
+            {transferringOwner ? 'Transferring' : 'Transfer candidate'}
+          </button>
+        </section>
+      ) : null}
       <div className="match-keyword-panel">
         <Field label="Job posting date filter">
           <select value={matchDateScope} onChange={(event) => setMatchDateScope(event.target.value)}>
@@ -2142,10 +2350,17 @@ function CandidateDetail({ id, onUpdated }) {
   );
 }
 
-function RecruitersPage() {
+function RecruitersPage({ currentUser }) {
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'recruiter' });
   const [resetPasswords, setResetPasswords] = useState({});
+  const [transferTargets, setTransferTargets] = useState({});
+  const [deletingId, setDeletingId] = useState(null);
+  const [expandedRecruiterId, setExpandedRecruiterId] = useState('');
+  const [recruiterCandidates, setRecruiterCandidates] = useState({});
+  const [loadingCandidatesFor, setLoadingCandidatesFor] = useState('');
+  const [candidateTransferTargets, setCandidateTransferTargets] = useState({});
+  const [manualTransferringId, setManualTransferringId] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -2186,6 +2401,38 @@ function RecruitersPage() {
     setResetPasswords((current) => ({ ...current, [userId]: value }));
   }
 
+  function setTransferTarget(userId, value) {
+    setTransferTargets((current) => ({ ...current, [userId]: value }));
+  }
+
+  function setCandidateTransferTarget(candidateId, value) {
+    setCandidateTransferTargets((current) => ({ ...current, [candidateId]: value }));
+  }
+
+  async function toggleRecruiterCandidates(user) {
+    if (!user) return;
+
+    if (expandedRecruiterId === user.id) {
+      setExpandedRecruiterId('');
+      return;
+    }
+
+    setExpandedRecruiterId(user.id);
+
+    if (recruiterCandidates[user.id]) return;
+
+    setLoadingCandidatesFor(user.id);
+    try {
+      const data = await api(`/candidates?ownerId=${encodeURIComponent(user.id)}`);
+      setRecruiterCandidates((current) => ({ ...current, [user.id]: data.candidates || [] }));
+    } catch (error) {
+      setMessage(error.message || 'Unable to load recruiter candidates.');
+      await showError('Unable to load candidates', error.message || 'Unable to load recruiter candidates.');
+    } finally {
+      setLoadingCandidatesFor('');
+    }
+  }
+
   async function resetPassword(user) {
     const password = resetPasswords[user.id] || '';
     setMessage('');
@@ -2219,6 +2466,107 @@ function RecruitersPage() {
     }
   }
 
+  async function transferCandidate(candidate, fromUser, toUserId) {
+    if (!candidate || !fromUser || !toUserId || manualTransferringId) return;
+
+    const targetUser = users.find((user) => String(user.id) === String(toUserId));
+    if (!targetUser) {
+      setMessage('Select a recruiter to receive this candidate.');
+      await showInfo('Select recruiter', 'Choose the recruiter who should receive this candidate.');
+      return;
+    }
+
+    const candidateName = `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim() || candidate.email;
+    const confirmed = await confirmAction({
+      title: `Transfer ${candidateName}?`,
+      text: `${candidateName} will move from ${fromUser.name} to ${targetUser.name}.`,
+      confirmText: 'Transfer candidate'
+    });
+
+    if (!confirmed) return;
+
+    setManualTransferringId(candidate._id);
+    setMessage('');
+
+    try {
+      const data = await api(`/candidates/${candidate._id}/owner`, {
+        method: 'PATCH',
+        body: JSON.stringify({ recruiterId: toUserId })
+      });
+
+      setCandidateTransferTarget(candidate._id, '');
+      setRecruiterCandidates((current) => {
+        const next = { ...current };
+        next[fromUser.id] = (next[fromUser.id] || []).filter((item) => item._id !== candidate._id);
+        delete next[toUserId];
+        return next;
+      });
+      setMessage(`${candidateName} transferred to ${data.candidate?.createdBy?.name || targetUser.name}.`);
+      await load();
+      await showSuccess('Candidate transferred', `${candidateName} now belongs to ${data.candidate?.createdBy?.name || targetUser.name}.`);
+    } catch (error) {
+      setMessage(error.message || 'Unable to transfer candidate.');
+      await showError('Transfer failed', error.message || 'Unable to transfer candidate.');
+    } finally {
+      setManualTransferringId('');
+    }
+  }
+
+  async function deleteRecruiter(user) {
+    if (!user || deletingId) return;
+    const candidateCount = Number(user.candidateCount || 0);
+    const transferToUserId = transferTargets[user.id] || '';
+
+    if (candidateCount > 0 && !transferToUserId) {
+      setMessage(`Select where to transfer ${user.name}'s candidates before deleting this recruiter.`);
+      await showInfo('Transfer required', 'This recruiter owns candidates. Select a transfer target on the recruiter card, then delete again.');
+      return;
+    }
+
+    const transferTarget = transferToUserId
+      ? [currentUser, ...users].find((target) => String(target?.id) === String(transferToUserId))
+      : null;
+    const confirmed = await confirmAction({
+      title: `Delete ${user.name}?`,
+      text: candidateCount
+        ? `${candidateCount} candidate profile${candidateCount === 1 ? '' : 's'} will be transferred to ${transferTarget?.name || 'the selected user'} before this recruiter profile is deleted.`
+        : 'This recruiter has no assigned candidates. Their profile will be permanently deleted.',
+      confirmText: 'Delete recruiter',
+      danger: true,
+      requireExplicit: true
+    });
+
+    if (!confirmed) return;
+
+    setDeletingId(user.id);
+    setMessage('');
+
+    try {
+      const data = await api(`/users/${user.id}`, {
+        method: 'DELETE',
+        body: JSON.stringify(candidateCount ? { transferToUserId } : {})
+      });
+
+      setTransferTarget(user.id, '');
+      setResetPassword(user.id, '');
+      setRecruiterCandidates((current) => {
+        const next = { ...current };
+        delete next[user.id];
+        if (transferToUserId) delete next[transferToUserId];
+        return next;
+      });
+      if (expandedRecruiterId === user.id) setExpandedRecruiterId('');
+      setMessage(`${data.user?.name || user.name} deleted.`);
+      await load();
+      await showSuccess('Recruiter deleted', `${user.name} was deleted${data.transferredCandidates ? ` and ${data.transferredCandidates} candidate profile${data.transferredCandidates === 1 ? '' : 's'} transferred` : ''}.`);
+    } catch (error) {
+      setMessage(error.message || 'Unable to delete recruiter.');
+      await showError('Recruiter deletion failed', error.message || 'Unable to delete recruiter.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <header className="page-header">
@@ -2239,7 +2587,7 @@ function RecruitersPage() {
           <Field label="Temporary password">
             <input value={form.password} onChange={(event) => setValue('password', event.target.value)} type="password" required />
           </Field>
-          {message ? <div className="success">{message}</div> : null}
+          {message ? <div className={message.match(/failed|unable|required|short|select/i) ? 'error' : 'success'}>{message}</div> : null}
           <button className="primary">
             <ShieldCheck size={18} />
             Create recruiter
@@ -2249,26 +2597,112 @@ function RecruitersPage() {
           <h2>Active Recruiters</h2>
           {loading ? <div className="loading">Loading recruiters</div> : null}
           <div className="candidate-list">
-            {users.map((user) => (
-              <div className="candidate-row recruiter-row static-row" key={user.id}>
-                <div className="recruiter-summary">
-                  <strong>{user.name}</strong>
-                  <span>{user.email}</span>
-                  <small>{user.status}</small>
-                </div>
-                <div className="password-reset-row">
-                  <input
-                    value={resetPasswords[user.id] || ''}
-                    onChange={(event) => setResetPassword(user.id, event.target.value)}
-                    type="password"
-                    placeholder="New temporary password"
-                  />
-                  <button type="button" className="secondary" onClick={() => resetPassword(user)}>
-                    Reset password
+            {users.map((user) => {
+              const otherRecruiters = users.filter((target) => target.id !== user.id);
+              const deleteTargets = [currentUser, ...otherRecruiters].filter(Boolean);
+              const candidateCount = Number(user.candidateCount || 0);
+
+              return (
+                <div className="candidate-row recruiter-row static-row" key={user.id}>
+                  <div className="recruiter-card-header">
+                    <div className="recruiter-summary">
+                      <strong>{user.name}</strong>
+                      <span>{user.email}</span>
+                      <small>
+                        {user.status} · {candidateCount} candidate{candidateCount === 1 ? '' : 's'}
+                      </small>
+                    </div>
+                    <IconAction
+                      label="Delete recruiter"
+                      className="icon-action-danger"
+                      onClick={() => deleteRecruiter(user)}
+                      disabled={deletingId === user.id}
+                    >
+                      <Trash2 size={17} />
+                    </IconAction>
+                  </div>
+                  <button type="button" className="secondary recruiter-candidates-toggle" onClick={() => toggleRecruiterCandidates(user)}>
+                    <UsersRound size={16} />
+                    {expandedRecruiterId === user.id ? 'Hide candidates' : 'View candidates'}
                   </button>
+                  {expandedRecruiterId === user.id ? (
+                    <div className="recruiter-candidate-list">
+                      {loadingCandidatesFor === user.id ? <span className="muted">Loading candidates</span> : null}
+                      {(recruiterCandidates[user.id] || []).map((candidate) => {
+                        const fullName = `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim() || candidate.email;
+                        const targetText = (candidate.targetTitles?.length ? candidate.targetTitles.join(', ') : candidate.targetTitle) || 'Target role open';
+                        const transferTargetId = candidateTransferTargets[candidate._id] || '';
+                        const manualTransferTargets = users.filter((target) => target.id !== user.id);
+
+                        return (
+                          <div className="recruiter-candidate-item" key={candidate._id}>
+                            <div className="recruiter-candidate-summary">
+                              <strong>{fullName}</strong>
+                              <span>{targetText}</span>
+                              <small>{candidate.email}</small>
+                            </div>
+                            <div className="candidate-manual-transfer">
+                              <select
+                                value={transferTargetId}
+                                onChange={(event) => setCandidateTransferTarget(candidate._id, event.target.value)}
+                                disabled={manualTransferringId === candidate._id || !manualTransferTargets.length}
+                                aria-label={`Transfer ${fullName} to recruiter`}
+                              >
+                                <option value="">Move to recruiter</option>
+                                {manualTransferTargets.map((target) => (
+                                  <option key={target.id} value={target.id}>
+                                    {target.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="candidate-transfer-button"
+                                onClick={() => transferCandidate(candidate, user, transferTargetId)}
+                                disabled={!transferTargetId || manualTransferringId === candidate._id}
+                              >
+                                <CheckCircle2 size={15} />
+                                {manualTransferringId === candidate._id ? 'Moving' : 'Transfer'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {loadingCandidatesFor !== user.id && !(recruiterCandidates[user.id] || []).length ? (
+                        <span className="muted">No candidates assigned to this recruiter.</span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {candidateCount > 0 ? (
+                    <label className="transfer-target-row">
+                      <span>Transfer candidates to</span>
+                      <select
+                        value={transferTargets[user.id] || ''}
+                        onChange={(event) => setTransferTarget(user.id, event.target.value)}
+                      >
+                        <option value="">Select transfer target</option>
+                        {deleteTargets.map((target) => (
+                          <option key={String(target.id || target._id)} value={String(target.id || target._id)}>
+                            {userOptionLabel(target)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  <div className="password-reset-row">
+                    <input
+                      value={resetPasswords[user.id] || ''}
+                      onChange={(event) => setResetPassword(user.id, event.target.value)}
+                      type="password"
+                      placeholder="New temporary password"
+                    />
+                    <button type="button" className="secondary" onClick={() => resetPassword(user)}>
+                      Reset password
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -2299,11 +2733,11 @@ export default function App() {
   }, []);
 
   const content = useMemo(() => {
-    if (page === 'candidates') return <CandidatesPage isAdmin={admin?.role === 'admin'} />;
+    if (page === 'candidates') return <CandidatesPage isAdmin={admin?.role === 'admin'} currentUser={admin} />;
     if (page === 'create') return <CandidateForm onCreated={() => setPage('candidates')} />;
-    if (page === 'recruiters' && admin?.role === 'admin') return <RecruitersPage />;
+    if (page === 'recruiters' && admin?.role === 'admin') return <RecruitersPage currentUser={admin} />;
     return <JobsPage isAdmin={admin?.role === 'admin'} />;
-  }, [page, admin?.role]);
+  }, [page, admin]);
 
   if (booting) return <div className="loading full">Loading</div>;
   if (!admin) return <Login onLogin={setAdmin} />;
