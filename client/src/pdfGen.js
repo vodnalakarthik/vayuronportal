@@ -192,7 +192,8 @@ export const PDFGen = (() => {
       const label     = toASCII(cat) + ':';
       const lw        = strW(label, true, 10);
       const firstMaxW = PW - MR - ML - lw - 2;
-      const words = toASCII(items).split(/\s+/);
+      const itemText = Array.isArray(items) ? items.slice(0, 6).join(', ') : String(items || '');
+      const words = toASCII(itemText).split(/\s+/);
       let firstLine = ''; let idx = 0;
       while (idx < words.length) {
         const test = firstLine ? firstLine+' '+words[idx] : words[idx];
@@ -275,7 +276,7 @@ export const PDFGen = (() => {
     // SKILLS
     if (r.skills && r.skills.length) {
       y = secHeader('Technical Skills', y); y -= 2;
-      for (const sk of r.skills) {
+      for (const sk of r.skills.slice(0, 3)) {
         if (sk.category && sk.items) { y = skillRow(sk.category, sk.items, y); y -= 2; }
       }
       y -= 2;
@@ -347,35 +348,16 @@ export const PDFGen = (() => {
             .map(b => wrap(b.trim(), CW-16, false, 10).length * LH + 1)
         );
 
-        // SMART FIT: distribute AVAIL space across employers fairly
-        // Each employer gets equal share, then fill remaining space greedily
-        const numExp = expList.length;
-        const counts = new Array(numExp).fill(0);
-
-        // Pass 1: give each employer as many bullets as fit in equal share
-        const sharePerEmp = Math.floor(AVAIL / numExp);
-        for (let i = 0; i < numExp; i++) {
-          let used = 0;
-          const h = allHeights[i];
-          for (let j = 0; j < Math.min(MAX_B, h.length); j++) {
-            if (used + (h[j]||0) <= sharePerEmp) { counts[i]++; used += h[j]||0; }
-            else break;
-          }
-          // Ensure minimum — at least 3 bullets per employer always
-          counts[i] = Math.max(counts[i], Math.min(3, h.length));
-        }
-
-        // Pass 2: fill remaining space with more bullets (recency-weighted — recent first)
-        let totalUsed = counts.reduce((s, c, i) =>
-          s + allHeights[i].slice(0,c).reduce((a,b)=>a+b,0), 0);
-        for (let i = 0; i < numExp; i++) {
-          const h = allHeights[i];
-          while (counts[i] < Math.min(MAX_B, h.length)) {
-            const next = h[counts[i]]||0;
-            if (totalUsed + next <= AVAIL) { counts[i]++; totalUsed += next; }
-            else break;
-          }
-        }
+        // Deterministic experience rule: show 5 bullets when they use at most
+        // 10 rendered lines total (about 2 each); otherwise show 4.
+        // Never reduce a genuine employer to only 2-3 bullets.
+        const counts = allHeights.map((heights) => {
+          const available = Math.min(MAX_B, heights.length);
+          if (available <= 4) return available;
+          const fiveBulletLines = heights.slice(0, 5)
+            .reduce((sum, height) => sum + Math.max(1, Math.round((height - 1) / LH)), 0);
+          return fiveBulletLines <= 10 ? 5 : 4;
+        });
 
         for (let ei = 0; ei < expList.length; ei++) {
           const exp = expList[ei];
@@ -387,8 +369,6 @@ export const PDFGen = (() => {
           for (const b of bullets) {
             if (drawn >= counts[ei]) break;
             const bH = allHeights[ei][drawn] || LH*2;
-            // Hard stop: always protect education/cert space at bottom
-            if (y - bH < BOT + RESERVED) break;
             y = bulletRow(b.trim(), y); y -= 1; drawn++;
           }
         }
@@ -396,8 +376,6 @@ export const PDFGen = (() => {
 
       } else {
         // ── TWO PAGE: draw everything, flip to page 2 when needed ─────
-        const MAX_B = 7;
-
         for (const exp of expList) {
           // Check if job header fits on current page; if not, flip
           ensureSpace(secH() + 9 + LH * 2);  // header + at least 2 bullets
@@ -407,6 +385,12 @@ export const PDFGen = (() => {
           y -= 2;
 
           const bullets = (exp.bullets||[]).filter(b=>b&&b.trim());
+          const firstFive = bullets.slice(0, 5);
+          const fiveBulletLines = firstFive.reduce(
+            (sum, bullet) => sum + wrap(bullet.trim(), CW-16, false, 10).length,
+            0
+          );
+          const MAX_B = firstFive.length >= 5 && fiveBulletLines <= 10 ? 5 : Math.min(4, firstFive.length);
           let drawn = 0;
           for (const b of bullets) {
             if (drawn >= MAX_B) break;
@@ -483,28 +467,8 @@ export const PDFGen = (() => {
       return true;
     }
 
-    // Add extra bullets from most recent employer to fill remaining space
-    function fillWithExtraBullets(empList, drawnCounts) {
-      if (!empList || !empList.length) return;
-      // Fill remaining space with extra bullets from employers
-      // Use bullets beyond those already drawn, most recent employer first
-      for (let ei = 0; ei < empList.length; ei++) {
-        const exp = empList[ei];
-        const allBullets = (exp.bullets||[]).filter(b => b && b.trim());
-        // Start from after what was already drawn for this employer
-        const drawn = drawnCounts ? (drawnCounts[ei] || 5) : 5;
-        const extras = allBullets.slice(drawn);
-        for (const b of extras) {
-          if (y - FILL_STOP < LH * 2) return;
-          const bh = wrap(b.trim(), CW-16, false, 10).length * LH + 1;
-          if (y - bh < FILL_STOP) return;
-          y = bulletRow(b.trim(), y); y -= 1;
-        }
-      }
-    }
-
     // DECISION LOGIC:
-    // Single-page (1-2 employers): ONLY extra bullets fill space. No project/achievement sections.
+    // Single-page (1-2 employers): no project/achievement filler sections.
     //   Reason: projects would overflow a single page easily.
     // Two-page (3+ employers): JD-relevant sections can appear on page 2 if space allows.
     // Always stop at FILL_STOP to maintain visual breathing room.
@@ -524,13 +488,6 @@ export const PDFGen = (() => {
         renderFillSection('Projects', realProjs, p => p.name || '');
         filledWithSection = true;
       }
-    }
-
-    // Fill remaining space with extra employer bullets
-    // Single-page: always uses this path (no sections allowed)
-    // Two-page: uses this if no relevant sections rendered
-    if (!filledWithSection && y - FILL_STOP > LH * 2) {
-      fillWithExtraBullets(_fillList, _fillCounts);
     }
 
     // EDUCATION — always render, never skip
@@ -555,7 +512,7 @@ export const PDFGen = (() => {
 
     // CERTIFICATIONS — names only, pipe-separated, no bullets
     if (r.certifications && r.certifications.length) {
-      const certNames = r.certifications
+      const certNames = r.certifications.slice(0, 2)
         .map(c => toASCII(typeof c === 'string' ? c : (c.name || c.title || '')))
         .filter(c => c.trim().length > 0);
       if (certNames.length) {

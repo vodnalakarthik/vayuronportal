@@ -1,10 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  enforceTailoredResumeContract,
   layer1SponsorshipCheck,
   layer2SkillsScore,
   preFilterAndScore
 } from './aiWorkflow.js';
+
+test('Tailored resume contract limits every employer to five non-empty bullets', () => {
+  const result = enforceTailoredResumeContract({
+    summary: 'A complete summary that must not be truncated.',
+    skills: [
+      { category: 'One', items: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
+      { category: 'Two', items: ['a'] },
+      { category: 'Three', items: ['a'] },
+      { category: 'Four', items: ['a'] }
+    ],
+    certifications: ['First', 'Second', 'Third'],
+    experience: [{
+      company: 'Example',
+      bullets: ['one', 'two', '', 'three', 'four', 'five', 'six', 'seven']
+    }]
+  });
+
+  assert.equal(result.summary, 'A complete summary that must not be truncated.');
+  assert.equal(result.skills.length, 3);
+  assert.equal(result.skills[0].items.length, 6);
+  assert.deepEqual(result.certifications, ['First', 'Second']);
+  assert.deepEqual(result.experience[0].bullets, ['one', 'two', 'three', 'four', 'five']);
+});
 
 function job({ id, title = 'Data Engineer', description = '', postedAt = '2026-06-18T12:00:00.000Z' }) {
   return {
