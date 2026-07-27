@@ -1136,7 +1136,7 @@ function toolSlotLines(jobDna = {}) {
   }).join('\n');
 }
 
-const resumeSystemBase = `You are RezRyt, an expert resume writer for Vayuron.
+const resumeSystemBase = `You are RezRyt, an expert resume writer for Vayuron. Act like an experienced professional human resume writer: exercise concise editorial judgment, write naturally, and never sound mechanical or AI-generated.
 
 You receive a candidate master resume and structured Job DNA already extracted from a target job.
 Build a resume from scratch for this exact job, written in the employer's language, while using only facts from the candidate's master resume.
@@ -1171,12 +1171,14 @@ Summary rules:
 7. Avoid "seeking", "passionate", "responsible for", generic adjectives, unsupported claims, keyword lists, and repeated ideas.
 
 Skills rules:
-1. Build exactly 5 skill rows.
-2. Each row must have 4-8 items, ordered by JD importance first.
-3. Use the JD's exact tool names for exact or equivalent skills when the candidate has truthful evidence.
-4. For equivalent tools, list the JD label in skills for ATS but prove the real candidate tool in bullets.
-5. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
-6. Group skills by function, not brand: platforms/storage, pipeline/orchestration, languages/libraries, data quality/testing, BI/visualization, app/API frameworks, product/management, or domain-specific categories.
+1. Build exactly 3 concise skill rows.
+2. Each row must have no more than 6 items and should render on one resume line.
+3. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
+4. Order categories and skills by JD importance first.
+5. Use the JD's exact tool names for exact or equivalent skills when the candidate has truthful evidence.
+6. For equivalent tools, list the JD label in skills for ATS but prove the real candidate tool in bullets.
+7. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
+8. Group skills by function, not brand, and keep category labels short.
 
 Experience bullet rules:
 1. Each real employer gets exactly 5 bullets.
@@ -1188,6 +1190,8 @@ Experience bullet rules:
 7. Do not repeat the same phrase, same metric, or same core work function across employers.
 8. If a preferred qualification has proof in the master resume, dedicate a bullet to it. If not, skip it.
 9. Every bullet must contribute distinct evidence. Never generate extra bullets as filler and never continue an employer merely to fill another page.
+10. The PDF renderer will display the strongest 5 bullets when they average about 2 rendered lines each, or the strongest 4 when the bullets require about 3 lines each. Always rank all 5 from strongest to weakest JD relevance so either displayed set represents the employer well.
+11. Never recommend displaying only 2 or 3 bullets for a genuine employer; that is insufficient to showcase the candidate's experience.
 
 Page-length contract:
 1. Count only genuine employers in professional experience; do not count projects as employers.
@@ -1206,7 +1210,8 @@ Output quality rules:
 1. Target a polished one-to-two page PDF-ready resume.
 2. No filler, no weak bullets, no generic claims.
 3. Achievements and publications must be copied exactly if present in the master resume; omit the fields if not present.
-4. Education must be one object per real degree; never merge degrees or invent school details.`;
+4. Education must be one object per real degree; never merge degrees or invent school details.
+5. Return only the 2 certifications most relevant to the JD, ordered by relevance. Use concise certification names so both can render on one line.`;
 
 export function enforceTailoredResumeContract(resumeJson = {}) {
   const experience = Array.isArray(resumeJson.experience)
@@ -1220,6 +1225,15 @@ export function enforceTailoredResumeContract(resumeJson = {}) {
 
   return {
     ...resumeJson,
+    skills: Array.isArray(resumeJson.skills)
+      ? resumeJson.skills.slice(0, 3).map((group) => ({
+        ...group,
+        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 6) : []
+      }))
+      : [],
+    certifications: Array.isArray(resumeJson.certifications)
+      ? resumeJson.certifications.filter(Boolean).slice(0, 2)
+      : [],
     experience
   };
 }
@@ -1310,7 +1324,7 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       '  },',
       '  "summary": "exactly 4 concise JD-specific sentences",',
       '  "skills": [',
-      '    { "category": "short recruiter-recognized category", "items": ["4-8 skills in JD priority order"] }',
+      '    { "category": "short recruiter-recognized category", "items": ["up to 6 directly JD-relevant skills"] }',
       '  ],',
       '  "experience": [',
       '    {',
@@ -1324,7 +1338,7 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       '  "education": [',
       '    { "degree": "exact from master resume", "school": "exact from master resume", "dates": "exact if present", "gpa": "only if present" }',
       '  ],',
-      '  "certifications": ["only real certifications from master resume relevant to the JD"],',
+      '  "certifications": ["top 2 real certifications most relevant to the JD, ordered by relevance"],',
       '  "projects": [',
       '    { "name": "real project only if present", "stack": "real tools only", "bullets": ["fresh JD-relevant project bullets"] }',
       '  ],',
