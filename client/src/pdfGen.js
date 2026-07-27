@@ -396,7 +396,7 @@ export const PDFGen = (() => {
 
       } else {
         // ── TWO PAGE: draw everything, flip to page 2 when needed ─────
-        const MAX_B = 7;
+        const MAX_B = 5;
 
         for (const exp of expList) {
           // Check if job header fits on current page; if not, flip
@@ -483,28 +483,8 @@ export const PDFGen = (() => {
       return true;
     }
 
-    // Add extra bullets from most recent employer to fill remaining space
-    function fillWithExtraBullets(empList, drawnCounts) {
-      if (!empList || !empList.length) return;
-      // Fill remaining space with extra bullets from employers
-      // Use bullets beyond those already drawn, most recent employer first
-      for (let ei = 0; ei < empList.length; ei++) {
-        const exp = empList[ei];
-        const allBullets = (exp.bullets||[]).filter(b => b && b.trim());
-        // Start from after what was already drawn for this employer
-        const drawn = drawnCounts ? (drawnCounts[ei] || 5) : 5;
-        const extras = allBullets.slice(drawn);
-        for (const b of extras) {
-          if (y - FILL_STOP < LH * 2) return;
-          const bh = wrap(b.trim(), CW-16, false, 10).length * LH + 1;
-          if (y - bh < FILL_STOP) return;
-          y = bulletRow(b.trim(), y); y -= 1;
-        }
-      }
-    }
-
     // DECISION LOGIC:
-    // Single-page (1-2 employers): ONLY extra bullets fill space. No project/achievement sections.
+    // Single-page (1-2 employers): no project/achievement filler sections.
     //   Reason: projects would overflow a single page easily.
     // Two-page (3+ employers): JD-relevant sections can appear on page 2 if space allows.
     // Always stop at FILL_STOP to maintain visual breathing room.
@@ -524,13 +504,6 @@ export const PDFGen = (() => {
         renderFillSection('Projects', realProjs, p => p.name || '');
         filledWithSection = true;
       }
-    }
-
-    // Fill remaining space with extra employer bullets
-    // Single-page: always uses this path (no sections allowed)
-    // Two-page: uses this if no relevant sections rendered
-    if (!filledWithSection && y - FILL_STOP > LH * 2) {
-      fillWithExtraBullets(_fillList, _fillCounts);
     }
 
     // EDUCATION — always render, never skip
