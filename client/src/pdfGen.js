@@ -192,7 +192,7 @@ export const PDFGen = (() => {
       const label     = toASCII(cat) + ':';
       const lw        = strW(label, true, 10);
       const firstMaxW = PW - MR - ML - lw - 2;
-      const itemText = Array.isArray(items) ? items.slice(0, 6).join(', ') : String(items || '');
+      const itemText = Array.isArray(items) ? items.slice(0, 8).join(', ') : String(items || '');
       const words = toASCII(itemText).split(/\s+/);
       let firstLine = ''; let idx = 0;
       while (idx < words.length) {
@@ -204,7 +204,7 @@ export const PDFGen = (() => {
       ops.push(`1 0 0 1 ${ML.toFixed(2)} ${yy.toFixed(2)} Tm`);
       ops.push('/FB 10 Tf');
       ops.push(`(${esc(label)}) Tj`);
-      if (firstLine) { ops.push('/FR 10 Tf'); ops.push(`(${esc(firstLine)}) Tj`); }
+      if (firstLine) { ops.push('/FR 10 Tf'); ops.push(`(${esc(' ' + firstLine)}) Tj`); }
       ops.push('ET');
       yy -= LH;
       if (idx < words.length) {
@@ -276,16 +276,15 @@ export const PDFGen = (() => {
     // SKILLS
     if (r.skills && r.skills.length) {
       y = secHeader('Technical Skills', y); y -= 2;
-      for (const sk of r.skills.slice(0, 3)) {
+      for (const sk of r.skills.slice(0, 5)) {
         if (sk.category && sk.items) { y = skillRow(sk.category, sk.items, y); y -= 2; }
       }
       y -= 2;
     }
 
     // ── EXPERIENCE ────────────────────────────────────────────────────────
-    // For single-page (1-2 employers): original logic — reserved space, MIN 5 MAX 7
-    // For two-page (3+ employers): no reserved space needed for page 1;
-    //   just draw all bullets and flip to page 2 when needed
+    // One-page mode is used for 1-2 employers; 3+ employers may continue to page 2.
+    // Every employer is deterministically limited to 4 or 5 measured bullets.
     if (r.experience && r.experience.length) {
       y = secHeader('Professional Experience', y);
 
@@ -323,24 +322,6 @@ export const PDFGen = (() => {
           return reserved;
         }
         const RESERVED = calcReserved(r);
-        // Measure actual job header height (may be 2 lines if company name is long)
-        function jobHeadH(title, co, dates, loc) {
-          const right = loc ? toASCII(dates) + ' | ' + toASCII(loc) : toASCII(dates);
-          const rightW = right ? strW(right, false, 10) + 6 : 0;
-          const maxLeftW = CW - rightW;
-          const titleW = strW(toASCII(title), true, 10);
-          const coStr = co ? ', ' + toASCII(co) : '';
-          const coW = co ? strW(coStr, false, 10) : 0;
-          return (titleW + coW > maxLeftW) ? 14 + LH : 14;
-        }
-
-        // Calculate header overhead and available bullet space
-        const headerOverhead = expList.reduce((sum, exp) =>
-          sum + jobHeadH(exp.title||'', exp.company||'', exp.dates||'', exp.location||'') + 9 + 5 + 2, 0);
-        const AVAIL = y - BOT - RESERVED - headerOverhead;
-
-        // Dynamic MIN_B: adjust if space is tight (3-4 line summary may compress space)
-        const MIN_B = AVAIL < 120 ? 4 : 5;  // always at least 5, drop to 4 only if critically tight
         const MAX_B = 5;  // never more than 5 bullets per employer
 
         const allHeights = expList.map(exp =>

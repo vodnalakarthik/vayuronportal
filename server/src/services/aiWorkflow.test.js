@@ -11,10 +11,12 @@ test('Tailored resume contract limits every employer to five non-empty bullets',
   const result = enforceTailoredResumeContract({
     summary: 'A complete summary that must not be truncated.',
     skills: [
-      { category: 'One', items: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
+      { category: 'One', items: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] },
       { category: 'Two', items: ['a'] },
       { category: 'Three', items: ['a'] },
-      { category: 'Four', items: ['a'] }
+      { category: 'Four', items: ['a'] },
+      { category: 'Five', items: ['a'] },
+      { category: 'Six', items: ['a'] }
     ],
     certifications: ['First', 'Second', 'Third'],
     experience: [{
@@ -24,8 +26,8 @@ test('Tailored resume contract limits every employer to five non-empty bullets',
   });
 
   assert.equal(result.summary, 'A complete summary that must not be truncated.');
-  assert.equal(result.skills.length, 3);
-  assert.equal(result.skills[0].items.length, 6);
+  assert.equal(result.skills.length, 5);
+  assert.equal(result.skills[0].items.length, 8);
   assert.deepEqual(result.certifications, ['First', 'Second']);
   assert.deepEqual(result.experience[0].bullets, ['one', 'two', 'three', 'four', 'five']);
 });

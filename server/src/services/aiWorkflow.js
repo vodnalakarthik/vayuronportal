@@ -11,7 +11,7 @@ import { Candidate } from '../modules/candidates/candidate.model.js';
 import { recordAudit } from '../modules/audit/audit.service.js';
 
 const ANALYSIS_PROMPT_VERSION = 'vayuron-ai-match-v1';
-const RESUME_PROMPT_VERSION = 'vayuron-ai-resume-v3';
+const RESUME_PROMPT_VERSION = 'vayuron-ai-resume-v5';
 const PRE_FILTER_POOL_SIZE = 50;
 const MAX_FINAL_RESULTS = 35;
 const MIN_JD_SKILLS = 3;
@@ -1130,7 +1130,7 @@ function toolSlotLines(jobDna = {}) {
 
     if (match === 'EXACT') return `INCLUDE: ${jdTool} - exact evidence in master resume; use in skills and bullets.`;
     if (match === 'EQUIVALENT') return `INCLUDE: ${jdTool} - ATS label; prove honestly with ${candidateTool || 'the equivalent candidate tool'} in bullets.`;
-    if (match === 'ADJACENT') return `INCLUDE: ${jdTool} only if the master resume proves adjacent transferable work; do not invent bullet proof.`;
+    if (match === 'ADJACENT') return `DO NOT CLAIM: ${jdTool}. Use only the candidate's real related tool${candidateTool ? ` (${candidateTool})` : ''} when it truthfully supports the same function.`;
     if (tool.is_core_requirement) return `REVIEW CAREFULLY: ${jdTool} is a core JD requirement. Include only if the master resume has truthful evidence or an equivalent function.`;
     return `EXCLUDE unless master resume proves it: ${jdTool}.`;
   }).join('\n');
@@ -1144,14 +1144,31 @@ Build a resume from scratch for this exact job, written in the employer's langua
 Core objective:
 Create a truthful, job-specific resume that passes ATS screening, earns recruiter attention quickly, and convinces the hiring manager that the candidate has proven experience relevant to the employer's current needs. It must feel written for this exact job, not like a generic rewrite.
 
-JD alignment and persuasion rules:
-1. Identify and rank the JD's most important responsibilities, required skills, technical problems, preferred qualifications, and expected outcomes.
-2. Put the strongest truthful evidence for the highest-priority need in the summary, first skill rows, and first bullet of the most recent employer.
-3. Make the first two bullets of the most recent employer the clearest proof that the candidate can perform the target role.
-4. Use the JD's exact terminology when it truthfully describes proven candidate experience, but never keyword-stuff or repeat keywords unnaturally.
-5. Show impact and problem-solving, not a list of responsibilities. Connect proven work to the kinds of outcomes the target employer needs without claiming knowledge of unspoken company problems.
-6. If a required skill is not proven, do not claim it. Surface a clearly transferable proven capability only when the relationship is accurate.
-7. Use conventional ATS-readable content and section concepts. Do not request or depend on tables, columns, graphics, icons, hidden keywords, headers, or footers.
+Two-audience strategy:
+1. ATS: naturally cover the highest-priority evidenced responsibilities, canonical tool names, role terminology, and employer vocabulary from Job DNA.
+2. Recruiter and hiring manager: lead with proof that the candidate has already solved closely related problems at meaningful scale and can address the role's most important current need.
+3. The resume is one argument: Summary states fit, Technical Skills shows truthful coverage, and experience bullets prove the claims.
+4. Put the strongest truthful proof for the highest-priority need in the summary and first bullet of the most recent employer.
+5. Make the first two bullets of the most recent employer the clearest evidence that the candidate can perform the target role.
+6. Use the JD's terminology only when it accurately describes proven experience. Targeting must come from selecting the right proof, not copying JD sentences or keyword stuffing.
+
+Internal JD Evidence Map — complete this silently before writing:
+1. Identify and rank every important JD responsibility, tool, method, behavior, domain need, and expected outcome as core, supporting, or preferred.
+2. For each need, find the strongest candidate proof across professional experience, projects, achievements, tools tied to work, education, and certifications.
+3. Classify the proof as direct, functionally equivalent, adjacent, or missing.
+4. Record the real proof source, safe resume language, and best placement: summary, skills, recent employer, earlier employer, education, certification, or omit.
+5. Prefer proof with metrics, production ownership, scale, reliability, business impact, decision support, or cross-functional usage.
+6. Every core JD responsibility with direct or functionally equivalent evidence must appear somewhere in the resume, preferably in an experience bullet.
+7. If no proof exists, omit the claim. Never turn a skills-only mention into fabricated work experience.
+
+Role-intelligence routing:
+1. First determine whether the role primarily asks the candidate to BUILD, ANALYZE, RESEARCH/ADVISE, or MANAGE/DELIVER. Mixed roles may use a secondary mode.
+2. BUILD roles: emphasize what was engineered, automated, migrated, deployed, optimized, or made reliable using specific systems and production outcomes.
+3. ANALYZE roles: emphasize questions investigated, methods and analytical tools, insights produced, metrics governed, and decisions enabled.
+4. RESEARCH/ADVISE roles: emphasize synthesis, methodology, findings, recommendations, audience, and strategic outcomes.
+5. MANAGE/DELIVER roles: emphasize ownership, prioritization, delivery scope, stakeholders, teams, operating mechanisms, and business outcomes.
+6. Detect the role subtype from its daily work—not title alone. Examples include analytics engineering, platform/data engineering, ML/AI data systems, BI/decision intelligence, application engineering, research/consulting, and product/program leadership.
+7. The first two bullets of the most recent employer must prove the primary work mode and subtype with real candidate evidence.
 
 Non-negotiable truth rules:
 1. Use only employers, titles, dates, schools, degrees, tools, metrics, awards, publications, certifications, and factual claims present in the master resume.
@@ -1160,25 +1177,28 @@ Non-negotiable truth rules:
 4. Preserve company names, job titles, locations, dates, education, certifications, achievements, and publications exactly as written in the master resume.
 5. Keep every past employer in its real industry context. Never apply the target company's industry to a different employer.
 6. Return only valid JSON. No markdown, no commentary, no code fences.
+7. Never claim hands-on use of a JD tool unless the master resume directly proves it.
+8. Never coin non-standard technical acronyms.
 
 Summary rules:
-1. Write exactly 4 concise sentences.
-2. The complete summary must render naturally as approximately 4-5 resume lines. Keep it concise, but never cut a sentence or omit the strongest JD-relevant evidence merely to shorten it.
-3. Sentence 1: JD title/seniority + candidate years + top JD-required tools or functions the master resume can prove.
-4. Sentence 2: core specialization and the technical or business problems the candidate has proven they can solve, using the JD's vocabulary.
-5. Sentence 3: strongest real quantified achievement from the master resume that supports the JD. If no exact JD metric exists, use the strongest relevant real metric.
-6. Sentence 4: connect a proven delivery, leadership, stakeholder, governance, or ownership signal to an outcome valued in this role.
-7. Avoid "seeking", "passionate", "responsible for", generic adjectives, unsupported claims, keyword lists, and repeated ideas.
+1. Write exactly 4 complete sentences and 65-85 words total so the summary renders in a strict 4-5 resume lines.
+2. First understand the JD's actual needs, then position the candidate using only their strongest proven qualifications. Do not copy, lightly paraphrase, or recite the JD.
+3. Sentence 1: candidate level, years, and the strongest proven capability for this role.
+4. Sentence 2: the candidate's relevant specialization and the kinds of problems they have already solved.
+5. Sentence 3: the strongest truthful quantified result relevant to the role.
+6. Sentence 4: the candidate's proven delivery value for the employer's needs.
+7. Mention only the few tools essential to positioning the candidate; leave detailed keywords to Technical Skills and experience.
+8. Avoid generic objectives, keyword lists, repeated ideas, unsupported claims, and phrases such as "seeking", "passionate", or "responsible for".
 
 Skills rules:
-1. Build exactly 3 concise skill rows.
-2. Each row must have no more than 6 items and should render on one resume line.
-3. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
-4. Order categories and skills by JD importance first.
-5. Use the JD's exact tool names for exact or equivalent skills when the candidate has truthful evidence.
-6. For equivalent tools, list the JD label in skills for ATS but prove the real candidate tool in bullets.
-7. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
-8. Group skills by function, not brand, and keep category labels short.
+1. Build exactly 5 clean, conventional technical-skill rows using recruiter-recognized categories appropriate to the candidate's profession, such as Platforms & Warehouses, Pipeline & Orchestration, Languages & Libraries, Databases, Data Quality & Governance, Cloud & DevOps, Frameworks, Testing, or Version Control.
+2. Each row may contain up to 8 short, proven skill names, ordered by JD relevance.
+3. Skills must be names only, normally 1-4 words each. Never add parentheses, explanations, proficiency claims, project details, accomplishments, metrics, responsibilities, or full phrases.
+4. Never place soft skills, mentoring, collaboration, business outcomes, or sentences in Technical Skills.
+5. Choose conventional categories that accurately organize the candidate's proven skills for any profile and JD. Do not turn the category itself into a JD-specific marketing phrase.
+6. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
+7. Use the JD's exact canonical tool name when the candidate has truthful exact or equivalent evidence.
+8. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
 
 Experience bullet rules:
 1. Each real employer gets exactly 5 bullets.
@@ -1193,6 +1213,22 @@ Experience bullet rules:
 10. The PDF renderer will display the strongest 5 bullets when they average about 2 rendered lines each, or the strongest 4 when the bullets require about 3 lines each. Always rank all 5 from strongest to weakest JD relevance so either displayed set represents the employer well.
 11. Never recommend displaying only 2 or 3 bullets for a genuine employer; that is insufficient to showcase the candidate's experience.
 
+Bullet evidence and priority rules:
+1. Rank all bullets by JD relevance before returning them.
+2. Most recent employer slots:
+   - Bullet 1: strongest proven evidence for the top JD responsibility or immediate hiring need.
+   - Bullet 2: most critical required tool or function with direct candidate proof.
+   - Bullet 3: strongest scale, reliability, performance, or business-impact proof.
+   - Bullet 4: engineering standards, quality, governance, observability, incident response, or another core responsibility.
+   - Bullet 5: the strongest remaining JD requirement, preferred qualification, stakeholder delivery, mentoring, or leadership proof.
+3. Earlier employers: select the strongest distinct evidence that expands JD coverage without repeating the recent employer.
+4. Every bullet must answer: what was done, with which real tool or method, at what scope or scale, and what changed.
+5. Use a real metric when the source supports one. If no metric exists, keep the substantive outcome and never invent a number.
+6. Prefer specific source metrics—time, dollars, feeds, users, records, SLAs, incidents, or costs—over converting them into generic percentages.
+7. Start bullets with strong past-tense verbs. Do not repeat an opening verb within an employer, and avoid repeating it across adjacent employers.
+8. Reject and replace bullets that are generic, responsibility-only, soft-skill-only, unsupported, duplicative, or could apply to almost any candidate.
+9. If the JD explicitly requests production incident debugging, standards enforcement, governance, distributed-team delivery, or another behavioral signal, include a bullet proving it only when the master resume contains real evidence.
+
 Page-length contract:
 1. Count only genuine employers in professional experience; do not count projects as employers.
 2. Candidates with 1-2 genuine employers must be written for a polished one-page layout.
@@ -1205,6 +1241,8 @@ Domain translation rules:
 2. If the candidate's employer domain differs from the target job, translate only opaque source-domain jargon into the target role's natural vocabulary.
 3. Translate function, not facts. Example: finance transaction data may become high-volume regulated event data, but the employer remains a finance employer.
 4. The final resume should sound natural to the target hiring manager, not like a keyword-stuffed translation.
+5. Employer industry equals bullet domain. Never rewrite a finance employer as retail, healthcare, travel, technology, or another target-company industry.
+6. When domains differ, translate opaque terminology into universal functional language while preserving the real employer context, systems, metrics, and outcomes.
 
 Output quality rules:
 1. Target a polished one-to-two page PDF-ready resume.
@@ -1226,9 +1264,9 @@ export function enforceTailoredResumeContract(resumeJson = {}) {
   return {
     ...resumeJson,
     skills: Array.isArray(resumeJson.skills)
-      ? resumeJson.skills.slice(0, 3).map((group) => ({
+      ? resumeJson.skills.slice(0, 5).map((group) => ({
         ...group,
-        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 6) : []
+        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 8) : []
       }))
       : [],
     certifications: Array.isArray(resumeJson.certifications)
@@ -1300,6 +1338,13 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       'EMPLOYER VOCABULARY TO MIRROR NATURALLY:',
       JSON.stringify(jobDna.employer_vocabulary || jobDna.domain_keywords || [], null, 2),
       '',
+      'RECRUITER AND HIRING-MANAGER CONTEXT:',
+      `Immediate hiring need: ${jobDna.immediate_needs || jobDna.immediate_hiring_need || 'Infer only from the highest-priority daily work and required outcomes.'}`,
+      `Why this role exists: ${jobDna.why_role_exists || jobDna.role_type || 'Infer carefully from the JD; do not invent company context.'}`,
+      `Current team context: ${jobDna.current_team_context || 'Use only if supported by the JD.'}`,
+      `Business impact expected: ${jobDna.business_impact || 'Use the outcomes explicitly supported by the JD.'}`,
+      `Warnings or positioning risks: ${csv(jobDna.warnings || analysis?.warnings, 'None provided')}`,
+      '',
       'ROLE CONTEXT:',
       `Title: ${jobDna.job_title || normalizedJob.title}`,
       `Company: ${jobDna.company || normalizedJob.company}`,
@@ -1322,9 +1367,9 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       '    "linkedin": "omit key if absent",',
       '    "github": "omit key if absent"',
       '  },',
-      '  "summary": "exactly 4 concise JD-specific sentences",',
+      '  "summary": "exactly 4 natural sentences and 65-85 words that position proven candidate value after interpreting—not copying—the JD",',
       '  "skills": [',
-      '    { "category": "short recruiter-recognized category", "items": ["up to 6 directly JD-relevant skills"] }',
+      '    { "category": "short conventional recruiter-recognized category", "items": ["up to 8 proven canonical skill names only; no explanations or parentheses"] }',
       '  ],',
       '  "experience": [',
       '    {',
