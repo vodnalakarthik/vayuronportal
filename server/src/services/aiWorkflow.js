@@ -1130,7 +1130,7 @@ function toolSlotLines(jobDna = {}) {
 
     if (match === 'EXACT') return `INCLUDE: ${jdTool} - exact evidence in master resume; use in skills and bullets.`;
     if (match === 'EQUIVALENT') return `INCLUDE: ${jdTool} - ATS label; prove honestly with ${candidateTool || 'the equivalent candidate tool'} in bullets.`;
-    if (match === 'ADJACENT') return `INCLUDE: ${jdTool} only if the master resume proves adjacent transferable work; do not invent bullet proof.`;
+    if (match === 'ADJACENT') return `DO NOT CLAIM: ${jdTool}. Use only the candidate's real related tool${candidateTool ? ` (${candidateTool})` : ''} when it truthfully supports the same function.`;
     if (tool.is_core_requirement) return `REVIEW CAREFULLY: ${jdTool} is a core JD requirement. Include only if the master resume has truthful evidence or an equivalent function.`;
     return `EXCLUDE unless master resume proves it: ${jdTool}.`;
   }).join('\n');
