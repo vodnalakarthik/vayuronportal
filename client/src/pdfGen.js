@@ -192,7 +192,7 @@ export const PDFGen = (() => {
       const label     = toASCII(cat) + ':';
       const lw        = strW(label, true, 10);
       const firstMaxW = PW - MR - ML - lw - 2;
-      const itemText = Array.isArray(items) ? items.slice(0, 5).join(', ') : String(items || '');
+      const itemText = Array.isArray(items) ? items.slice(0, 8).join(', ') : String(items || '');
       const words = toASCII(itemText).split(/\s+/);
       let firstLine = ''; let idx = 0;
       while (idx < words.length) {
@@ -204,7 +204,7 @@ export const PDFGen = (() => {
       ops.push(`1 0 0 1 ${ML.toFixed(2)} ${yy.toFixed(2)} Tm`);
       ops.push('/FB 10 Tf');
       ops.push(`(${esc(label)}) Tj`);
-      if (firstLine) { ops.push('/FR 10 Tf'); ops.push(`(${esc(firstLine)}) Tj`); }
+      if (firstLine) { ops.push('/FR 10 Tf'); ops.push(`(${esc(' ' + firstLine)}) Tj`); }
       ops.push('ET');
       yy -= LH;
       if (idx < words.length) {
@@ -276,7 +276,7 @@ export const PDFGen = (() => {
     // SKILLS
     if (r.skills && r.skills.length) {
       y = secHeader('Technical Skills', y); y -= 2;
-      for (const sk of r.skills.slice(0, 4)) {
+      for (const sk of r.skills.slice(0, 5)) {
         if (sk.category && sk.items) { y = skillRow(sk.category, sk.items, y); y -= 2; }
       }
       y -= 2;

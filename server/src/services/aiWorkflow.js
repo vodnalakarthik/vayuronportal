@@ -1172,14 +1172,14 @@ Summary rules:
 8. Avoid generic objectives, keyword lists, repeated ideas, unsupported claims, and phrases such as "seeking", "passionate", or "responsible for".
 
 Skills rules:
-1. Build exactly 4 concise skill rows whose categories are chosen from the JD's actual technical and functional requirements.
-2. Each row must have no more than 5 short, proven skill items and must be concise enough to render on one resume line.
-3. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
-4. Order categories and skills by JD importance first.
-5. Use the JD's exact tool names for exact or equivalent skills when the candidate has truthful evidence.
-6. For equivalent tools, list the JD label in skills for ATS but prove the real candidate tool in bullets.
-7. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
-8. Group skills by function, not brand, and keep category labels short.
+1. Build exactly 5 clean, conventional technical-skill rows using recruiter-recognized categories appropriate to the candidate's profession, such as Platforms & Warehouses, Pipeline & Orchestration, Languages & Libraries, Databases, Data Quality & Governance, Cloud & DevOps, Frameworks, Testing, or Version Control.
+2. Each row may contain up to 8 short, proven skill names, ordered by JD relevance.
+3. Skills must be names only, normally 1-4 words each. Never add parentheses, explanations, proficiency claims, project details, accomplishments, metrics, responsibilities, or full phrases.
+4. Never place soft skills, mentoring, collaboration, business outcomes, or sentences in Technical Skills.
+5. Choose conventional categories that accurately organize the candidate's proven skills for any profile and JD. Do not turn the category itself into a JD-specific marketing phrase.
+6. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
+7. Use the JD's exact canonical tool name when the candidate has truthful exact or equivalent evidence.
+8. Do not list tools with no evidence in the master resume unless the evidence is a clearly equivalent function.
 
 Experience bullet rules:
 1. Each real employer gets exactly 5 bullets.
@@ -1227,9 +1227,9 @@ export function enforceTailoredResumeContract(resumeJson = {}) {
   return {
     ...resumeJson,
     skills: Array.isArray(resumeJson.skills)
-      ? resumeJson.skills.slice(0, 4).map((group) => ({
+      ? resumeJson.skills.slice(0, 5).map((group) => ({
         ...group,
-        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 5) : []
+        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 8) : []
       }))
       : [],
     certifications: Array.isArray(resumeJson.certifications)
@@ -1325,7 +1325,7 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       '  },',
       '  "summary": "exactly 4 natural sentences and 65-85 words that position proven candidate value after interpreting—not copying—the JD",',
       '  "skills": [',
-      '    { "category": "short JD-derived recruiter-recognized category", "items": ["up to 5 directly JD-relevant proven skills"] }',
+      '    { "category": "short conventional recruiter-recognized category", "items": ["up to 8 proven canonical skill names only; no explanations or parentheses"] }',
       '  ],',
       '  "experience": [',
       '    {',
