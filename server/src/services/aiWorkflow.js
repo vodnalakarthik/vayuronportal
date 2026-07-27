@@ -11,7 +11,7 @@ import { Candidate } from '../modules/candidates/candidate.model.js';
 import { recordAudit } from '../modules/audit/audit.service.js';
 
 const ANALYSIS_PROMPT_VERSION = 'vayuron-ai-match-v1';
-const RESUME_PROMPT_VERSION = 'vayuron-ai-resume-v3';
+const RESUME_PROMPT_VERSION = 'vayuron-ai-resume-v4';
 const PRE_FILTER_POOL_SIZE = 50;
 const MAX_FINAL_RESULTS = 35;
 const MIN_JD_SKILLS = 3;
@@ -1162,17 +1162,18 @@ Non-negotiable truth rules:
 6. Return only valid JSON. No markdown, no commentary, no code fences.
 
 Summary rules:
-1. Write exactly 4 concise sentences.
-2. The complete summary must render naturally as approximately 4-5 resume lines. Keep it concise, but never cut a sentence or omit the strongest JD-relevant evidence merely to shorten it.
-3. Sentence 1: JD title/seniority + candidate years + top JD-required tools or functions the master resume can prove.
-4. Sentence 2: core specialization and the technical or business problems the candidate has proven they can solve, using the JD's vocabulary.
-5. Sentence 3: strongest real quantified achievement from the master resume that supports the JD. If no exact JD metric exists, use the strongest relevant real metric.
-6. Sentence 4: connect a proven delivery, leadership, stakeholder, governance, or ownership signal to an outcome valued in this role.
-7. Avoid "seeking", "passionate", "responsible for", generic adjectives, unsupported claims, keyword lists, and repeated ideas.
+1. Write exactly 4 complete sentences and 65-85 words total so the summary renders in a strict 4-5 resume lines.
+2. First understand the JD's actual needs, then position the candidate using only their strongest proven qualifications. Do not copy, lightly paraphrase, or recite the JD.
+3. Sentence 1: candidate level, years, and the strongest proven capability for this role.
+4. Sentence 2: the candidate's relevant specialization and the kinds of problems they have already solved.
+5. Sentence 3: the strongest truthful quantified result relevant to the role.
+6. Sentence 4: the candidate's proven delivery value for the employer's needs.
+7. Mention only the few tools essential to positioning the candidate; leave detailed keywords to Technical Skills and experience.
+8. Avoid generic objectives, keyword lists, repeated ideas, unsupported claims, and phrases such as "seeking", "passionate", or "responsible for".
 
 Skills rules:
-1. Build exactly 3 concise skill rows.
-2. Each row must have no more than 6 items and should render on one resume line.
+1. Build exactly 4 concise skill rows whose categories are chosen from the JD's actual technical and functional requirements.
+2. Each row must have no more than 5 short, proven skill items and must be concise enough to render on one resume line.
 3. Include only skills that directly match the JD or are essential supporting skills for its daily work. Do not use this section as a complete technical inventory.
 4. Order categories and skills by JD importance first.
 5. Use the JD's exact tool names for exact or equivalent skills when the candidate has truthful evidence.
@@ -1226,9 +1227,9 @@ export function enforceTailoredResumeContract(resumeJson = {}) {
   return {
     ...resumeJson,
     skills: Array.isArray(resumeJson.skills)
-      ? resumeJson.skills.slice(0, 3).map((group) => ({
+      ? resumeJson.skills.slice(0, 4).map((group) => ({
         ...group,
-        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 6) : []
+        items: Array.isArray(group?.items) ? group.items.filter(Boolean).slice(0, 5) : []
       }))
       : [],
     certifications: Array.isArray(resumeJson.certifications)
@@ -1322,9 +1323,9 @@ export async function generateTailoredResume({ candidate, job, actor, matchId })
       '    "linkedin": "omit key if absent",',
       '    "github": "omit key if absent"',
       '  },',
-      '  "summary": "exactly 4 concise JD-specific sentences",',
+      '  "summary": "exactly 4 natural sentences and 65-85 words that position proven candidate value after interpreting—not copying—the JD",',
       '  "skills": [',
-      '    { "category": "short recruiter-recognized category", "items": ["up to 6 directly JD-relevant skills"] }',
+      '    { "category": "short JD-derived recruiter-recognized category", "items": ["up to 5 directly JD-relevant proven skills"] }',
       '  ],',
       '  "experience": [',
       '    {',

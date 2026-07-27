@@ -192,7 +192,7 @@ export const PDFGen = (() => {
       const label     = toASCII(cat) + ':';
       const lw        = strW(label, true, 10);
       const firstMaxW = PW - MR - ML - lw - 2;
-      const itemText = Array.isArray(items) ? items.slice(0, 6).join(', ') : String(items || '');
+      const itemText = Array.isArray(items) ? items.slice(0, 5).join(', ') : String(items || '');
       const words = toASCII(itemText).split(/\s+/);
       let firstLine = ''; let idx = 0;
       while (idx < words.length) {
@@ -276,7 +276,7 @@ export const PDFGen = (() => {
     // SKILLS
     if (r.skills && r.skills.length) {
       y = secHeader('Technical Skills', y); y -= 2;
-      for (const sk of r.skills.slice(0, 3)) {
+      for (const sk of r.skills.slice(0, 4)) {
         if (sk.category && sk.items) { y = skillRow(sk.category, sk.items, y); y -= 2; }
       }
       y -= 2;

@@ -14,7 +14,8 @@ test('Tailored resume contract limits every employer to five non-empty bullets',
       { category: 'One', items: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
       { category: 'Two', items: ['a'] },
       { category: 'Three', items: ['a'] },
-      { category: 'Four', items: ['a'] }
+      { category: 'Four', items: ['a'] },
+      { category: 'Five', items: ['a'] }
     ],
     certifications: ['First', 'Second', 'Third'],
     experience: [{
@@ -24,8 +25,8 @@ test('Tailored resume contract limits every employer to five non-empty bullets',
   });
 
   assert.equal(result.summary, 'A complete summary that must not be truncated.');
-  assert.equal(result.skills.length, 3);
-  assert.equal(result.skills[0].items.length, 6);
+  assert.equal(result.skills.length, 4);
+  assert.equal(result.skills[0].items.length, 5);
   assert.deepEqual(result.certifications, ['First', 'Second']);
   assert.deepEqual(result.experience[0].bullets, ['one', 'two', 'three', 'four', 'five']);
 });
