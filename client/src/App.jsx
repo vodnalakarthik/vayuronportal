@@ -1436,7 +1436,7 @@ function CandidateDetail({ id, onUpdated, isAdmin = false, ownerOptions = [] }) 
     if (run.status === 'completed') {
       return `${run.matched || 0} top matches saved from ${run.totalFetched || 0} fetched jobs and ${run.totalScanned || 0} Claude analyses.`;
     }
-    return `Analyzing ${run.processed || 0} of ${run.totalScanned || '...'} pre-ranked jobs. ${run.matched || 0} Claude-qualified so far.`;
+    return `Analyzing ${run.processed || 0} of ${run.totalScanned ?? 0} pre-ranked jobs. ${run.matched || 0} Claude-qualified so far.`;
   }
 
   function defaultMatchKeywords(profile) {
